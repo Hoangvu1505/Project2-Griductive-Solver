@@ -5,6 +5,8 @@ import { Star, ShieldAlert, CheckCircle2 } from 'lucide-react';
 export default function Card({
   cardData,
   isHighlightedRef = false,
+  isHintPremise = false,
+  isDimmed = false,
   isHighlightedHint = false,
   isSelectedClue = false,
   pencilNote = null, // 'CRIMINAL' | 'INNOCENT' | null
@@ -34,21 +36,26 @@ export default function Card({
     shadowClass = 'shadow-[0_0_24px_rgba(245,158,11,0.3)]';
   }
 
+  if (isHintPremise) {
+    borderClass = 'border-2 border-dashed border-indigo-500 ring-4 ring-indigo-300/40 z-10';
+    shadowClass = 'shadow-[0_0_24px_rgba(99,102,241,0.35)]';
+  }
+
   if (isHighlightedHint) {
-    borderClass = isHighlightedRef
-      ? 'border-cyan-400 ring-2 ring-amber-300/60 animate-pulse'
-      : 'border-cyan-400 ring-4 ring-cyan-300/60 animate-pulse';
-    shadowClass = 'shadow-[0_0_28px_rgba(6,182,212,0.4)]';
+    borderClass = 'border-2 border-amber-400 ring-4 ring-amber-300/70 animate-pulse z-10';
+    shadowClass = 'shadow-[0_0_28px_rgba(245,158,11,0.45)]';
   }
 
   if (isSelectedClue) {
     borderClass += ' outline-2 outline-offset-2 outline-violet-400';
   }
 
+  const dimClass = isDimmed ? 'opacity-40 grayscale-[20%]' : '';
+
   return (
     <div
       onClick={() => onClick(coord)}
-      className={`relative select-none cursor-pointer rounded-2xl border p-2 flex flex-col justify-between transition-all duration-300 transform hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(0,0,0,0.1)] active:scale-[0.97] min-h-[140px] md:min-h-[155px] ${bgClass} ${borderClass} ${shadowClass}`}
+      className={`relative select-none cursor-pointer rounded-2xl border p-2 flex flex-col justify-between transition-all duration-300 transform hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(0,0,0,0.1)] active:scale-[0.97] min-h-[140px] md:min-h-[155px] ${bgClass} ${borderClass} ${shadowClass} ${dimClass}`}
     >
       {/* Top Bar: Coordinate and Status/Badge Icon */}
       <div className="flex items-center justify-between w-full mb-1">

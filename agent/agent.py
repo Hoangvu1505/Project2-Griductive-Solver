@@ -1,8 +1,8 @@
 """
 Deductive Logic Agent for Griductive.
 Classifies unresolved characters using logical consequence via DPLL:
-- KB_t |= C_i  <==> KB_t /\ ¬C_i is UNSAT  --> CRIMINAL
-- KB_t |= ¬C_i <==> KB_t /\ C_i is UNSAT   --> INNOCENT
+- KB_t |= C_i  <==> KB_t ∧ ¬C_i is UNSAT  --> CRIMINAL
+- KB_t |= ¬C_i <==> KB_t ∧ C_i is UNSAT   --> INNOCENT
 - Both SAT                                 --> UNKNOWN
 - KB_t UNSAT                               --> INCONSISTENT
 
@@ -44,8 +44,8 @@ class LogicAgent:
     ) -> Tuple[str, List[SATQueryRecord]]:
         """
         Classifies an unresolved cell into:
-        - 'CRIMINAL' if KB_t |= C_i (i.e. KB_t /\ ¬C_i is UNSAT)
-        - 'INNOCENT' if KB_t |= ¬C_i (i.e. KB_t /\ C_i is UNSAT)
+        - 'CRIMINAL' if KB_t |= C_i (i.e. KB_t ∧ ¬C_i is UNSAT)
+        - 'INNOCENT' if KB_t |= ¬C_i (i.e. KB_t ∧ C_i is UNSAT)
         - 'UNKNOWN' if both are SAT
         - 'INCONSISTENT' if KB_t itself is UNSAT
         """
@@ -125,6 +125,34 @@ class LogicAgent:
                 raise RuntimeError(f"Inconsistent knowledge base detected while querying {cell}")
         return None
 
+    def _find_minimal_premises(
+        self,
+        cell: str,
+        status: str,
+        revealed_clues: List[Clue],
+        proved_verdicts: Dict[str, str]
+    ) -> List[Clue]:
+        """
+        Finds a minimal subset of revealed clues (deletion-based MUS) that,
+        together with proved_verdicts, logically forces `cell` to have `status`.
+        """
+        v = self.var_map.coord_to_var(cell)
+        neg_lit = -v if status == 'CRIMINAL' else v
+        minimal = list(revealed_clues)
+
+        for clue in revealed_clues:
+            candidate = [c for c in minimal if c.id != clue.id]
+            kb_cand = build_kb(candidate, proved_verdicts, self.var_map, self.n)
+            is_sat, _, _ = self.solver.solve(
+                kb_cand.get_clauses(),
+                num_vars=self.var_map.total_vars,
+                assumptions=[neg_lit]
+            )
+            if not is_sat:
+                minimal = candidate
+
+        return minimal
+
     def get_hint(
         self,
         unresolved_cells: List[str],
@@ -132,8 +160,8 @@ class LogicAgent:
         proved_verdicts: Dict[str, str]
     ) -> Optional[Dict[str, Any]]:
         """
-        Generates a hint without inspecting hidden labels.
-        Identifies a character whose status is currently forced and highlights relevant clues.
+        Generates a 2-step progressive hint without inspecting hidden labels.
+        Identifies a minimal set of premise clues (step 1) and the forced cell (step 2).
         """
         kb = build_kb(revealed_clues, proved_verdicts, self.var_map, self.n)
         forced = self.find_forced_verdict(unresolved_cells, kb)
@@ -143,17 +171,25 @@ class LogicAgent:
         cell, status, _ = forced
         name = self.var_map.coord_to_name(cell) or cell
 
-        # Find which active clues reference this cell
-        relevant_clues = []
-        for clue in revealed_clues:
-            if cell in clue.get_referenced_cells(self.n, self.var_map.get_name_to_coord_map()):
-                relevant_clues.append(clue.id)
+        # Find minimal premise clues that actually force this verdict
+        premise_clues = self._find_minimal_premises(cell, status, revealed_clues, proved_verdicts)
+        premise_clue_ids = [c.id for c in premise_clues]
+        premise_clue_owners = [c.owner.upper() for c in premise_clues if c.owner]
+
+        # Find which active clues directly reference this cell (backward-compatible field)
+        name_map = self.var_map.get_name_to_coord_map()
+        relevant_clues = [
+            clue.id for clue in revealed_clues
+            if cell in clue.get_referenced_cells(self.n, name_map)
+        ]
 
         return {
             "cell": cell,
             "name": name,
             "forced_status": status,
             "relevant_clue_ids": relevant_clues,
+            "premise_clue_ids": premise_clue_ids,
+            "premise_clue_owners": premise_clue_owners,
             "message": f"Character {name} at cell {cell} can be logically proved as {status}!"
         }
 

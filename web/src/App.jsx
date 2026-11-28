@@ -17,7 +17,8 @@ export default function App() {
   // Card interaction & highlights
   const [selectedCardForAction, setSelectedCardForAction] = useState(null);
   const [selectedClueOwner, setSelectedClueOwner] = useState(null);
-  const [highlightedHintCell, setHighlightedHintCell] = useState(null);
+  const [hintStage, setHintStage] = useState('idle'); // 'idle' | 'premise' | 'target'
+  const [activeHint, setActiveHint] = useState(null);
   const [pencilNotes, setPencilNotes] = useState({});
 
   // Trace & feedback
@@ -69,7 +70,8 @@ export default function App() {
         setCurrentPuzzle(filename);
         setTraceHistory([]);
         setSelectedClueOwner(null);
-        setHighlightedHintCell(null);
+        setHintStage('idle');
+        setActiveHint(null);
         setPencilNotes({});
         setTimerSeconds(0);
         setIsAutoSolving(false);
@@ -122,7 +124,8 @@ export default function App() {
               newly_revealed_clue_text: revealed_clue?.text || ''
             }
           ]);
-          setHighlightedHintCell(null);
+          setHintStage('idle');
+          setActiveHint(null);
         } else if (code === 'NOT_PROVABLE') {
           setToast({ type: 'NOT_PROVABLE', message: `REJECTED [NOT_PROVABLE]: Neither verdict is forced yet! No guessing allowed.` });
         } else if (code === 'CONTRADICTED') {
@@ -132,25 +135,50 @@ export default function App() {
       .catch((err) => console.error('Error submitting verdict:', err));
   };
 
-  // Hint
+  // 2-Step Progressive Hint:
+  // Step 1 ('idle' -> 'premise'): highlight minimal premise clue cards (dashed) & dim others.
+  // Step 2 ('premise' -> 'target'): spotlight the target character card (gold ring) without spoiling status.
   const handleHint = () => {
+    if (hintStage === 'premise' && activeHint) {
+      setHintStage('target');
+      setToast({
+        type: 'HINT',
+        message: `REVEAL (2/2): Focus on ${activeHint.name} [${activeHint.cell}] — you can now prove their status!`,
+        duration: 8000
+      });
+      return;
+    }
+
+    if (hintStage === 'target') {
+      setHintStage('idle');
+      setActiveHint(null);
+      setToast(null);
+      return;
+    }
+
     fetch('/api/hint', { method: 'POST' })
       .then((res) => res.json())
       .then((data) => {
         if (data.hint) {
-          const { cell, name, forced_status, relevant_clue_ids } = data.hint;
-          const relatedCard = Object.values(gameState.cards).find(
-            ({ clue }) => clue && relevant_clue_ids.includes(clue.id)
-          );
-          setHighlightedHintCell(cell);
-          const verdictMessage = `HINT: ${name} [${cell}] can be logically proved as ${forced_status}!`;
-          setToast({
-            type: 'HINT',
-            message: relatedCard
-              ? `${verdictMessage} Related clue [${relatedCard.coord}] — ${relatedCard.clue.text}`
-              : verdictMessage,
-            duration: 8000
-          });
+          const owners = data.hint.premise_clue_owners || [];
+          setActiveHint(data.hint);
+          setSelectedClueOwner(null);
+
+          if (owners.length > 0) {
+            setHintStage('premise');
+            setToast({
+              type: 'HINT',
+              message: `HINT (1/2): Combine the highlighted clue(s) [${owners.join(', ')}] to deduce the next person. Click "Reveal" to spotlight who!`,
+              duration: 10000
+            });
+          } else {
+            setHintStage('target');
+            setToast({
+              type: 'HINT',
+              message: `REVEAL: Focus on ${data.hint.name} [${data.hint.cell}] — you can now prove their status!`,
+              duration: 8000
+            });
+          }
         } else {
           setToast({ type: 'NOT_PROVABLE', message: 'HINT: No character is currently forced from public clues.' });
         }
@@ -170,7 +198,8 @@ export default function App() {
             type: 'ACCEPTED',
             message: `LOGIC AGENT: Proved [${data.step.proved_cell}] as ${data.step.proved_status}`
           });
-          setHighlightedHintCell(null);
+          setHintStage('idle');
+          setActiveHint(null);
           return true;
         } else {
           setToast({ type: 'NOT_PROVABLE', message: 'Auto Step: No further forced verdicts available.' });
@@ -214,7 +243,8 @@ export default function App() {
         setGameState(data);
         setTraceHistory([]);
         setSelectedClueOwner(null);
-        setHighlightedHintCell(null);
+        setHintStage('idle');
+        setActiveHint(null);
         setPencilNotes({});
         setIsAutoSolving(false);
         autoSolveRef.current = false;
@@ -271,6 +301,9 @@ export default function App() {
   // --- 2. RENDER ACTIVE GAME INVESTIGATION VIEW ---
   const { size = 3, cells = [], cards = {} } = gameState;
   const highlightedRefCells = new Set(cards[selectedClueOwner]?.clue?.referenced_cells);
+  const premiseOwnerSet = new Set(
+    hintStage === 'premise' ? (activeHint?.premise_clue_owners || []) : []
+  );
 
   // Grid styling based on dimensions (3x3, 4x4, 5x5)
   const gridColsClass =
@@ -306,6 +339,7 @@ export default function App() {
         {/* Left Sidebar */}
         <Sidebar
           gameState={gameState}
+          hintStage={hintStage}
           onHint={handleHint}
           onAutoStep={handleAutoStep}
           onAutoSolveAll={handleToggleAutoSolveAll}
@@ -324,7 +358,9 @@ export default function App() {
                   key={coord}
                   cardData={cardData}
                   isHighlightedRef={highlightedRefCells.has(coord)}
-                  isHighlightedHint={highlightedHintCell === coord}
+                  isHintPremise={hintStage === 'premise' && premiseOwnerSet.has(coord)}
+                  isDimmed={hintStage === 'premise' && !premiseOwnerSet.has(coord)}
+                  isHighlightedHint={hintStage === 'target' && activeHint?.cell === coord}
                   isSelectedClue={selectedClueOwner === coord}
                   pencilNote={pencilNotes[coord]}
                   onClick={handleCardClick}

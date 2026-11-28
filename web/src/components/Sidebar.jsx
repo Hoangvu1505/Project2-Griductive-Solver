@@ -1,8 +1,9 @@
 import React from 'react';
-import { Lightbulb, FastForward, PlayCircle, RotateCcw, Shield, CheckCircle } from 'lucide-react';
+import { Lightbulb, Eye, FastForward, PlayCircle, RotateCcw, Shield, CheckCircle } from 'lucide-react';
 
 export default function Sidebar({
   gameState,
+  hintStage = 'idle',
   onHint,
   onAutoStep,
   onAutoSolveAll,
@@ -84,13 +85,34 @@ export default function Sidebar({
 
         {/* Action Controls */}
         <div className="space-y-2.5 mb-4">
-          {/* Hint Button */}
+          {/* 2-Step Progressive Hint / Reveal Button */}
           <button
             onClick={onHint}
-            className="w-full flex items-center justify-center gap-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200/60 rounded-2xl py-2.5 px-4 text-xs md:text-sm font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer"
+            disabled={is_won && hintStage === 'idle'}
+            className={`w-full flex items-center justify-center gap-2 border rounded-2xl py-2.5 px-4 text-xs md:text-sm font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+              hintStage === 'premise'
+                ? 'bg-rose-500 hover:bg-rose-600 text-white border-rose-500 shadow-rose-200/60'
+                : hintStage === 'target'
+                  ? 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-300/80'
+                  : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border-cyan-200/60'
+            }`}
           >
-            <Lightbulb className="w-4.5 h-4.5 text-cyan-500" />
-            <span>Hint: Spotlight Next Step</span>
+            {hintStage === 'premise' ? (
+              <>
+                <Eye className="w-4.5 h-4.5 text-white" />
+                <span>Reveal Next Suspect</span>
+              </>
+            ) : hintStage === 'target' ? (
+              <>
+                <Lightbulb className="w-4.5 h-4.5 text-amber-500" />
+                <span>Hide Hint Spotlight</span>
+              </>
+            ) : (
+              <>
+                <Lightbulb className="w-4.5 h-4.5 text-cyan-500" />
+                <span>Hint: Spotlight Clues</span>
+              </>
+            )}
           </button>
 
           {/* Auto Step */}

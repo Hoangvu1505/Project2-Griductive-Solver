@@ -62,7 +62,6 @@ Project2/
 │   ├── puzzle_4x4_3.json       # Lưới 4x4 - Suy luận láng giềng chuỗi
 │   └── puzzle_5x5_1.json       # Lưới 5x5 - Thử thách mở rộng (Stress test)
 ├── sat/                        # Bộ giải SAT từ đầu
-│   ├── solver_interface.py     # Interface trừu tượng cho SAT Solver
 │   └── dpll.py                 # Thuật toán DPLL thuần túy (Unit Prop, Backtracking, Assumptions)
 ├── tests/                      # Bộ kiểm thử tự động
 │   ├── test_dpll.py            # Unit test thuật toán DPLL & ví dụ Mục 3.4 đề bài
