@@ -120,8 +120,8 @@ class Clue:
                 raise ValueError(f"{cid}: k must be an integer, got {self.params.get('k')!r}")
             if k < 0:
                 raise ValueError(f"{cid}: k must be >= 0, got {k}")
-            if ctype in ('EXACTLY', 'AT_LEAST') and k > len(cells):
-                raise ValueError(f"{cid}: {ctype} {k} is impossible, region has only {len(cells)} cells")
+            if k > len(cells):
+                raise ValueError(f"{cid}: {ctype} {k} is out of range [0, {len(cells)}]")
 
         elif ctype == 'PARITY':
             region_param("region")

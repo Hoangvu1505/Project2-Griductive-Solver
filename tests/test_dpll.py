@@ -73,19 +73,19 @@ class TestDPLLSolver(unittest.TestCase):
 
         # 2. Giả sử B vô tội (assumptions=[-2]): KB ∧ ¬C_B phải mâu thuẫn (UNSAT)
         is_sat_neg_b, _, _ = self.solver.solve(kb_clauses, num_vars=2, assumptions=[-2])
-        self.assertFalse(is_sat_neg_b, "KB /\ -CB should be UNSAT")
+        self.assertFalse(is_sat_neg_b, "KB ∧ -CB should be UNSAT")
 
         # 3. Giả sử B là tội phạm (assumptions=[2]): KB ∧ C_B phải thỏa mãn (SAT)
         is_sat_pos_b, _, _ = self.solver.solve(kb_clauses, num_vars=2, assumptions=[2])
-        self.assertTrue(is_sat_pos_b, "KB /\ CB should be SAT")
+        self.assertTrue(is_sat_pos_b, "KB ∧ CB should be SAT")
 
         # => Kết luận: B bắt buộc phải là True (Criminal)
 
         # 4. Kiểm tra biến C_A (var 1) với cả hai giả thiết True và False
         is_sat_pos_a, _, _ = self.solver.solve(kb_clauses, num_vars=2, assumptions=[1])
         is_sat_neg_a, _, _ = self.solver.solve(kb_clauses, num_vars=2, assumptions=[-1])
-        self.assertTrue(is_sat_pos_a, "KB /\ CA should be SAT")
-        self.assertTrue(is_sat_neg_a, "KB /\ -CA should be SAT")
+        self.assertTrue(is_sat_pos_a, "KB ∧ CA should be SAT")
+        self.assertTrue(is_sat_neg_a, "KB ∧ -CA should be SAT")
         # => Kết luận: Cả 2 trường hợp đều thỏa mãn nên A có trạng thái UNKNOWN
 
     def test_branching_and_backtracking(self):

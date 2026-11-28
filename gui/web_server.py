@@ -8,6 +8,7 @@ Serves:
 
 import sys
 import os
+import re
 import json
 import mimetypes
 import urllib.parse
@@ -21,6 +22,11 @@ from engine.game_engine import GameEngine
 from agent.agent import LogicAgent
 from agent.uniqueness import check_uniqueness_dpll
 from logic.kb import build_kb
+
+
+def _clean_clue_text(text: str) -> str:
+    """Removes explicit coordinate lists like '[C4, D4]' from displayed clue text."""
+    return re.sub(r"\s*\[[^\]]*\]", "", text).strip()
 
 
 class GriductiveServerState:
@@ -62,7 +68,7 @@ class GriductiveServerState:
             clue_payload = None
             if clue_obj is not None:
                 clue_payload = clue_obj.to_dict()
-                clue_payload["text"] = clue_obj.get_display_text(self.engine.n)
+                clue_payload["text"] = _clean_clue_text(clue_obj.get_display_text(self.engine.n))
                 clue_payload["referenced_cells"] = clue_obj.get_referenced_cells(
                     self.engine.n, name_to_coord
                 )
@@ -153,7 +159,11 @@ class GriductiveRequestHandler(SimpleHTTPRequestHandler):
             if "file" in query and query["file"][0]:
                 target_file = query["file"][0]
                 if target_file != SERVER_STATE.current_puzzle_file:
-                    SERVER_STATE.load_puzzle(target_file)
+                    try:
+                        SERVER_STATE.load_puzzle(target_file)
+                    except FileNotFoundError as e:
+                        self._send_json({"error": str(e)}, status=404)
+                        return
             self._send_json(SERVER_STATE.get_state_payload())
             return
 
@@ -184,10 +194,14 @@ class GriductiveRequestHandler(SimpleHTTPRequestHandler):
             coord = body.get("coord", "").upper()
             status = body.get("status", "").upper()
             code, msg, clue = SERVER_STATE.engine.submit_verdict(coord, status)
+            revealed_clue_payload = None
+            if clue is not None:
+                revealed_clue_payload = clue.to_dict()
+                revealed_clue_payload["text"] = _clean_clue_text(clue.get_display_text(SERVER_STATE.engine.n))
             payload = {
                 "code": code,
                 "message": msg,
-                "revealed_clue": clue.to_dict() if clue else None,
+                "revealed_clue": revealed_clue_payload,
                 "state": SERVER_STATE.get_state_payload()
             }
             self._send_json(payload)
@@ -238,7 +252,11 @@ class GriductiveRequestHandler(SimpleHTTPRequestHandler):
         elif path == "/api/load":
             fname = body.get("filename")
             if fname:
-                SERVER_STATE.load_puzzle(fname)
+                try:
+                    SERVER_STATE.load_puzzle(fname)
+                except FileNotFoundError as e:
+                    self._send_json({"error": str(e)}, status=404)
+                    return
             self._send_json(SERVER_STATE.get_state_payload())
             return
 
